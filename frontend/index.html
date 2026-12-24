@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="TELUGUVOICE — offline Telugu text-to-speech that runs 100% in your browser. Zero cost, no server required.">
+  <title>తెలుగువాయిస్ TELUGUVOICE — Offline Telugu Text-to-Speech</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="site-header">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 64 64" role="img" aria-label="TELUGUVOICE logo">
+          <defs>
+            <linearGradient id="logo-grad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#f59e0b"></stop>
+              <stop offset="1" stop-color="#14b8a6"></stop>
+            </linearGradient>
+          </defs>
+          <rect x="3" y="3" width="58" height="58" rx="14" fill="url(#logo-grad)"></rect>
+          <text class="logo-letter" x="32" y="33" text-anchor="middle" dominant-baseline="central">త</text>
+        </svg>
+        <div class="brand-text">
+          <h1 class="wordmark">తెలుగువాయిస్ <span class="wordmark-latin">TELUGUVOICE</span></h1>
+          <p class="tagline">Offline Telugu Text-to-Speech · Zero cost · No server required</p>
+        </div>
+      </div>
+    </header>
+
+    <main class="card">
+      <section class="editor" aria-label="Text input">
+        <div class="editor-top">
+          <label class="field-label" for="text">Telugu text</label>
+          <span id="charCount" class="char-count">0 / 2000</span>
+        </div>
+        <textarea id="text" rows="4" dir="auto" maxlength="2000" spellcheck="false"
+          placeholder="మీ తెలుగు వచనాన్ని ఇక్కడ టైప్ చేయండి…"
+          aria-label="Telugu text to synthesize"></textarea>
+
+        <div class="samples" role="group" aria-label="Sample phrases">
+          <span class="samples-label" aria-hidden="true">Try:</span>
+          <button type="button" class="chip" data-phrase="హలో">హలో</button>
+          <button type="button" class="chip" data-phrase="నమస్కారం">నమస్కారం</button>
+          <button type="button" class="chip" data-phrase="ధన్యవాదాలు">ధన్యవాదాలు</button>
+          <button type="button" class="chip" data-phrase="మీరు ఎలా ఉన్నారు?">మీరు ఎలా ఉన్నారు?</button>
+          <button type="button" class="chip" data-phrase="తెలుగు భాష చాలా అందమైనది">తెలుగు భాష చాలా అందమైనది</button>
+        </div>
+      </section>
+
+      <section class="controls" aria-label="Synthesis controls">
+        <div class="rate">
+          <label class="field-label" for="rate">Rate · <output id="rateVal">1.00×</output></label>
+          <input type="range" id="rate" min="0.5" max="1.5" step="0.05" value="1"
+            aria-label="Speech rate multiplier (0.5 to 1.5)">
+        </div>
+        <div class="actions">
+          <button type="button" id="synth" class="btn primary">▶ Synthesize</button>
+          <a id="download" class="btn ghost disabled" href="#" download="teluguvoice.wav"
+            aria-disabled="true" tabindex="-1">⬇ Download WAV</a>
+        </div>
+      </section>
+
+      <p id="status" class="status idle" role="status" aria-live="polite">
+        Idle — enter Telugu text, then press Synthesize (Ctrl+Enter).
+      </p>
+
+      <section class="panel" aria-label="Phoneme sequence">
+        <div class="panel-head">
+          <h2 class="panel-title">Phonemes</h2>
+          <span id="sylCount" class="panel-sub"></span>
+        </div>
+        <div id="phones" class="phones">
+          <span class="empty">Phonemes will appear here after synthesis.</span>
+        </div>
+        <div class="legend">
+          <span class="legend-item"><span class="dot vowel"></span>Vowel</span>
+          <span class="legend-item"><span class="dot consonant"></span>Consonant</span>
+          <span class="legend-item"><span class="dot pause"></span>Pause</span>
+          <span class="legend-note">chips grouped by syllable</span>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="Waveform and playback">
+        <h2 class="panel-title">Waveform</h2>
+        <canvas id="wave" width="800" height="150" role="img" aria-label="Waveform of the synthesized audio"></canvas>
+        <audio id="audio" controls preload="auto" aria-label="Audio player"></audio>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>TELUGUVOICE v1.0.0 · MIT License · Runs 100% in your browser</p>
+    </footer>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
