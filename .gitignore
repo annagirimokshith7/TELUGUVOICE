@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+*.wav
+.DS_Store
+dist/
+build/
+.pytest_cache/
+*.egg-info/
+.coverage
+htmlcov/
