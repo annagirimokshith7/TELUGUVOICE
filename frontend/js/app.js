@@ -3,9 +3,10 @@
  *
  * ES module. Wires the dashboard to the G2P + synthesizer modules:
  *   - sample phrase chips fill the textarea
+ *   - engine + voice pickers (neural first, offline formant fallback)
  *   - rate slider with live label
  *   - Synthesize button (and Ctrl/Cmd+Enter) runs G2P + synthesis
- *   - WAV bytes -> Blob -> object URL for the <audio> element and download
+ *   - neural MP3 or offline WAV -> Blob -> object URL for the <audio> + download
  *   - status line (idle / synthesizing / done + duration + warnings)
  *   - phoneme chips grouped by syllable, color-coded
  *   - waveform canvas (min/max per pixel column, gradient stroke)
@@ -15,12 +16,16 @@
 
 import { toPhones, romanSyllables } from './g2p.js';
 import { synthesize, encodeWav, SAMPLE_RATE } from './synth.js';
+import { synthesizeNeural } from './neural.js';
 
 const $ = (id) => document.getElementById(id);
 
 const els = {
   text: $('text'),
   charCount: $('charCount'),
+  engine: $('engine'),
+  voice: $('voice'),
+  voiceWrap: $('voiceWrap'),
   rate: $('rate'),
   rateVal: $('rateVal'),
   synth: $('synth'),
@@ -36,7 +41,7 @@ const MAX_CHARS = 2000;
 const MAX_PHONE_CHIPS = 800;
 const WAVE_HEIGHT = 150;
 
-let currentUrl = null; // object URL of the latest WAV (revoked on re-synthesis)
+let currentUrl = null; // object URL of the latest audio, WAV or MP3 (revoked on re-synthesis)
 
 /* ---------------- status ---------------- */
 
@@ -78,6 +83,16 @@ function updateRateLabel() {
 
 els.rate.addEventListener('input', updateRateLabel);
 
+/* ---------------- engine + voice pickers ---------------- */
+
+function updateVoiceVisibility() {
+  if (els.voiceWrap) {
+    els.voiceWrap.hidden = els.engine.value !== 'neural';
+  }
+}
+
+els.engine.addEventListener('change', updateVoiceVisibility);
+
 /* ---------------- keyboard: Ctrl/Cmd + Enter ---------------- */
 
 els.text.addEventListener('keydown', (event) => {
@@ -98,7 +113,128 @@ els.download.addEventListener('click', (event) => {
 
 /* ---------------- synthesis ---------------- */
 
-function runSynthesis() {
+function currentEngine() {
+  return els.engine && els.engine.value === 'neural' ? 'neural' : 'offline';
+}
+
+function setCurrentUrl(url) {
+  if (currentUrl) URL.revokeObjectURL(currentUrl);
+  currentUrl = url;
+}
+
+function enableDownload(filename) {
+  els.download.href = currentUrl;
+  els.download.setAttribute('download', filename);
+  els.download.classList.remove('disabled');
+  els.download.removeAttribute('aria-disabled');
+  els.download.removeAttribute('tabindex');
+}
+
+function disableDownload() {
+  els.download.removeAttribute('href');
+  els.download.setAttribute('aria-disabled', 'true');
+  els.download.setAttribute('tabindex', '-1');
+  els.download.classList.add('disabled');
+}
+
+/** Run G2P and render the phoneme panel; null when nothing pronounceable. */
+function renderAnalysis(text) {
+  const { phones, warnings } = toPhones(text);
+  if (phones.length === 0) {
+    setStatus('warn', 'No phonemes found — check that the text contains Telugu characters.');
+    return null;
+  }
+  renderPhones(phones, text);
+  return { phones, warnings };
+}
+
+let audioCtx = null;
+
+/** Decode an MP3/WAV blob for waveform drawing and duration. */
+async function decodeBlob(blob) {
+  const buffer = await blob.arrayBuffer();
+  audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+  // decodeAudioData detaches the buffer, so hand it a private copy.
+  return audioCtx.decodeAudioData(buffer.slice(0));
+}
+
+async function runNeural(text) {
+  const t0 = performance.now();
+  const rate = parseFloat(els.rate.value) || 1.0;
+  const voice = els.voice ? els.voice.value : 'shruti';
+  const result = await synthesizeNeural(text, { voice, rate });
+  const elapsedMs = Math.round(performance.now() - t0);
+
+  renderAnalysis(text);
+
+  if (result.kind === 'mp3') {
+    setCurrentUrl(URL.createObjectURL(result.blob));
+    els.audio.src = currentUrl;
+    els.audio.load();
+    enableDownload('teluguvoice.mp3');
+    const decoded = await decodeBlob(result.blob);
+    drawWaveform(decoded.getChannelData(0));
+    const audioMs = Math.round(decoded.duration * 1000);
+    setStatus('ok', `Done in ${elapsedMs} ms · ${audioMs} ms audio · ${result.engine}`);
+  } else if (result.kind === 'speech') {
+    setCurrentUrl(null);
+    els.audio.removeAttribute('src');
+    els.audio.load();
+    disableDownload();
+    drawWaveform(null);
+    setStatus('ok', `Spoken by ${result.engine} — browser voice, no file to download.`);
+  } else {
+    setCurrentUrl(null);
+    els.audio.src = result.url;
+    els.audio.load();
+    disableDownload();
+    drawWaveform(null);
+    setStatus('ok', `Streaming via ${result.engine} — press play (no file download).`);
+  }
+}
+
+function runOffline(text, note) {
+  // Let the "Synthesizing…" status paint before the synchronous DSP work.
+  requestAnimationFrame(() => {
+    setTimeout(() => {
+      try {
+        const t0 = performance.now();
+
+        const analysis = renderAnalysis(text);
+        if (!analysis) return;
+        const { phones, warnings } = analysis;
+
+        const rate = parseFloat(els.rate.value) || 1.0;
+        const samples = synthesize(phones, rate);
+        const wavBytes = encodeWav(samples);
+
+        const blob = new Blob([wavBytes], { type: 'audio/wav' });
+        setCurrentUrl(URL.createObjectURL(blob));
+        els.audio.src = currentUrl;
+        els.audio.load();
+        enableDownload('teluguvoice.wav');
+
+        drawWaveform(samples);
+
+        const elapsedMs = Math.round(performance.now() - t0);
+        const audioMs = Math.round((samples.length / SAMPLE_RATE) * 1000);
+        const warnNote = `${warnings.length} warning${warnings.length === 1 ? '' : 's'}`;
+        setStatus(
+          warnings.length ? 'warn' : 'ok',
+          (note ? note + ' ' : '') +
+            `Done in ${elapsedMs} ms · ${audioMs} ms audio · ${warnNote}` +
+            (warnings.length ? ` — e.g. ${warnings[0]}` : '')
+        );
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.error(err);
+        setStatus('error', 'Synthesis failed: ' + (err && err.message ? err.message : String(err)));
+      }
+    }, 0);
+  });
+}
+
+async function runSynthesis() {
   let text = els.text.value;
   if (text.length > MAX_CHARS) {
     text = text.slice(0, MAX_CHARS);
@@ -110,54 +246,19 @@ function runSynthesis() {
     return;
   }
 
+  if (currentEngine() === 'neural') {
+    setStatus('busy', 'Synthesizing (neural)…');
+    try {
+      await runNeural(text);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error(err);
+      runOffline(text, `Neural unavailable (${err.message}) — offline engine:`);
+    }
+    return;
+  }
   setStatus('busy', 'Synthesizing…');
-
-  // Let the "Synthesizing…" status paint before the synchronous DSP work.
-  requestAnimationFrame(() => {
-    setTimeout(() => {
-      try {
-        const t0 = performance.now();
-
-        const { phones, warnings } = toPhones(text);
-        if (phones.length === 0) {
-          setStatus('warn', 'No phonemes found — check that the text contains Telugu characters.');
-          return;
-        }
-
-        const rate = parseFloat(els.rate.value) || 1.0;
-        const samples = synthesize(phones, rate);
-        const wavBytes = encodeWav(samples);
-
-        const blob = new Blob([wavBytes], { type: 'audio/wav' });
-        if (currentUrl) URL.revokeObjectURL(currentUrl);
-        currentUrl = URL.createObjectURL(blob);
-
-        els.audio.src = currentUrl;
-        els.audio.load();
-
-        els.download.href = currentUrl;
-        els.download.classList.remove('disabled');
-        els.download.removeAttribute('aria-disabled');
-        els.download.removeAttribute('tabindex');
-
-        drawWaveform(samples);
-        renderPhones(phones, text);
-
-        const elapsedMs = Math.round(performance.now() - t0);
-        const audioMs = Math.round((samples.length / SAMPLE_RATE) * 1000);
-        const warnNote = `${warnings.length} warning${warnings.length === 1 ? '' : 's'}`;
-        setStatus(
-          warnings.length ? 'warn' : 'ok',
-          `Done in ${elapsedMs} ms · ${audioMs} ms audio · ${warnNote}` +
-            (warnings.length ? ` — e.g. ${warnings[0]}` : '')
-        );
-      } catch (err) {
-        // eslint-disable-next-line no-console
-        console.error(err);
-        setStatus('error', 'Synthesis failed: ' + (err && err.message ? err.message : String(err)));
-      }
-    }, 0);
-  });
+  runOffline(text, null);
 }
 
 /* ---------------- phoneme panel ---------------- */
@@ -280,4 +381,5 @@ function drawWaveform(samples) {
 
 updateCharCount();
 updateRateLabel();
+updateVoiceVisibility();
 drawWaveform(null);

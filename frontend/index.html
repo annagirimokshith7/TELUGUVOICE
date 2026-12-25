@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="TELUGUVOICE — offline Telugu text-to-speech that runs 100% in your browser. Zero cost, no server required.">
-  <title>తెలుగువాయిస్ TELUGUVOICE — Offline Telugu Text-to-Speech</title>
+  <meta name="description" content="TELUGUVOICE — Telugu text-to-speech with human-sounding neural voices (శ్రుతి/మోహన్) and a 100%-offline formant fallback. No API keys.">
+  <title>తెలుగువాయిస్ TELUGUVOICE — Neural Telugu Text-to-Speech</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -28,7 +29,7 @@
         </svg>
         <div class="brand-text">
           <h1 class="wordmark">తెలుగువాయిస్ <span class="wordmark-latin">TELUGUVOICE</span></h1>
-          <p class="tagline">Offline Telugu Text-to-Speech · Zero cost · No server required</p>
+          <p class="tagline">Neural Telugu Text-to-Speech · శ్రుతి &amp; మోహన్ voices · Offline fallback</p>
         </div>
       </div>
     </header>
@@ -54,6 +55,22 @@
       </section>
 
       <section class="controls" aria-label="Synthesis controls">
+        <div class="engine-controls">
+          <div class="engine-field">
+            <label class="field-label" for="engine">Engine</label>
+            <select id="engine" aria-label="Speech engine">
+              <option value="neural" selected>🧠 Neural — human voices</option>
+              <option value="offline">⚙️ Offline — instant, robotic</option>
+            </select>
+          </div>
+          <span id="voiceWrap" class="engine-field">
+            <label class="field-label" for="voice">Voice</label>
+            <select id="voice" aria-label="Neural voice">
+              <option value="shruti" selected>శ్రుతి Shruti · female</option>
+              <option value="mohan">మోహన్ Mohan · male</option>
+            </select>
+          </span>
+        </div>
         <div class="rate">
           <label class="field-label" for="rate">Rate · <output id="rateVal">1.00×</output></label>
           <input type="range" id="rate" min="0.5" max="1.5" step="0.05" value="1"
@@ -62,12 +79,12 @@
         <div class="actions">
           <button type="button" id="synth" class="btn primary">▶ Synthesize</button>
           <a id="download" class="btn ghost disabled" href="#" download="teluguvoice.wav"
-            aria-disabled="true" tabindex="-1">⬇ Download WAV</a>
+            aria-disabled="true" tabindex="-1">⬇ Download</a>
         </div>
       </section>
 
       <p id="status" class="status idle" role="status" aria-live="polite">
-        Idle — enter Telugu text, then press Synthesize (Ctrl+Enter).
+        Idle — enter Telugu text, choose an engine, then press Synthesize (Ctrl+Enter).
       </p>
 
       <section class="panel" aria-label="Phoneme sequence">
@@ -94,7 +111,7 @@
     </main>
 
     <footer class="site-footer">
-      <p>TELUGUVOICE v1.0.0 · MIT License · Runs 100% in your browser</p>
+      <p>TELUGUVOICE v2.0.0 · Neural + offline engines · MIT License</p>
     </footer>
   </div>
 
