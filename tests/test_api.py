@@ -13,7 +13,7 @@ client = TestClient(app)
 def test_health() -> None:
     response = client.get("/api/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "service": "teluguvoice", "version": "2.0.0"}
+    assert response.json() == {"status": "ok", "service": "teluguvoice", "version": "3.0.0"}
 
 
 def test_phonemes() -> None:
