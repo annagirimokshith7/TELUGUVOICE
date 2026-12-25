@@ -1,6 +1,8 @@
 # TELUGUVOICE
 
-Offline-first Telugu text-to-speech: Telugu text in, WAV audio out - no cloud services, no API keys, no cost.
+Human-sounding, multilingual, GPU-accelerated text-to-speech — Telugu
+first, 600+ languages reachable — with a 100%-offline fallback engine, a
+local video-dubbing pipeline, and zero mandatory API keys or accounts.
 
 [![CI](https://github.com/annagirimokshith7/TELUGUVOICE/actions/workflows/ci.yml/badge.svg)](https://github.com/annagirimokshith7/TELUGUVOICE/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/annagirimokshith7/TELUGUVOICE)](https://github.com/annagirimokshith7/TELUGUVOICE/releases)
@@ -9,195 +11,163 @@ Offline-first Telugu text-to-speech: Telugu text in, WAV audio out - no cloud se
 
 ## What is TELUGUVOICE?
 
-TELUGUVOICE turns Telugu text into speech using a completely offline
-pipeline: a rule-based grapheme-to-phoneme (G2P) engine converts the text
-into a phone sequence, and a formant synthesizer renders those phones as
-16-bit, 22050 Hz mono WAV audio.
+v3 is a multi-engine speech platform. One call — `engine.speak(text,
+language=...)` — routes your text to the best available backend and
+always produces audio:
 
-The same engine ships twice, on purpose:
+| Engine | Quality | Where it runs | Languages | Needs |
+| --- | --- | --- | --- | --- |
+| `indicf5` — AI4Bharat IndicF5 | Near-human | Local, GPU (RTX 4050-class) | 11 Indic incl. Telugu | torch (+ voice-clone reference) |
+| `omnivoice` — k2-fsa OmniVoice | Near-human + cloning | Local, GPU | 600+ | `pip install omnivoice` |
+| `kokoro` — Kokoro-82M | Premium, fast | Local, CPU/GPU | en/hi/es/fr/it/pt/ja/zh | `pip install kokoro` |
+| `mms` — Meta MMS-TTS | Natural | Local, CPU/GPU | 1100+ (13 wired) | torch + transformers |
+| `edge` — Microsoft neural voices | Natural | Cloud, keyless | 21+ wired | `pip install edge-tts` |
+| `builtin` — formant synthesizer | Robotic by design | Local, pure stdlib | Telugu | nothing |
 
-- **Python** (stdlib-only) - powers the CLI and the FastAPI backend.
-- **JavaScript** (plain ES modules, no build step, no npm dependencies) -
-  powers the static web dashboard, so synthesis runs entirely in your
-  browser.
+Auto mode picks `indicf5` first for Indic languages, `omnivoice` for the
+rest, then falls down the table — the builtin engine is the final
+fallback, so audio is guaranteed even fully offline.
 
-There are no paid APIs, no AI cloud services, no API keys, and no model
-downloads. TELUGUVOICE is zero-cost by construction: clone the repository
-and it works, online or offline.
-
-## Features
-
-- **Full Telugu G2P engine** - independent vowels, matras (vowel signs),
-  inherent "a" insertion, virama conjunct clusters, anusvara assimilation,
-  digits-to-words expansion, and punctuation pauses.
-- **Formant synthesis** - a biquad resonator bank driven by an impulse-train
-  source with a declination contour, noise sources for frication, and CV
-  locus transitions between consonant and vowel targets.
-- **Deterministic output** - all randomness comes from a seeded linear
-  congruential generator (LCG), so the same text and rate always render
-  bit-identical audio.
-- **WAV output everywhere** - 16-bit PCM, 22050 Hz, mono, whether you use
-  the CLI, the API, or the browser dashboard.
-- **Three interfaces, one engine** - FastAPI local API, command line, and a
-  static web dashboard with in-browser playback and download.
-- **CI/CD via GitHub Actions** - test suites run on every push, releases
-  with demo WAV assets are cut automatically when `VERSION` changes, and
-  the dashboard deploys to GitHub Pages.
-- **Cross-language consistency** - the Python and JavaScript G2P
-  implementations share one canonical phone inventory and are tested to
-  produce identical phone sequences.
+Research behind these choices (OmniVoice, IndicF5, Sarvam, Narakeet,
+Chitralekha, dubbing repos): [docs/RESEARCH.md](docs/RESEARCH.md).
 
 ## Quickstart
 
-### Web dashboard (no install)
+### Windows — one click (recommended)
 
-Open the deployed dashboard:
+Download [TeluguVoice-OneClick.bat](TeluguVoice-OneClick.bat), put it
+anywhere (the Desktop is fine) and double-click it. The file does
+everything by itself: installs Git and Python if they are missing,
+downloads the latest code from this repo into `C:\Users\<you>\TeluguVoice`,
+creates a private Python environment, installs the dependencies (with CUDA
+PyTorch automatically when an NVIDIA GPU is detected), starts the server
+and opens the dashboard at <http://localhost:8000>. Run the same file again
+any time — it updates the code from GitHub before starting, so every fix
+lands with one double-click. If anything fails, the window stays open and
+the log file (`TeluguVoice-last-run.txt` in your user folder) opens in
+Notepad — send it back to the assistant and a fix will be pushed to GitHub.
 
-https://annagirimokshith7.github.io/TELUGUVOICE/
-
-Type Telugu text, press synthesize, and play or download the WAV - all
-inside the browser, no server involved.
-
-To run the dashboard locally from a checkout:
-
-```bash
-cd frontend
-python -m http.server 8000
-```
-
-then open http://localhost:8000. Note: the dashboard uses ES modules, so it
-must be served over HTTP - opening `index.html` directly via `file://` will
-not work.
-
-### Local API
-
-```bash
-git clone https://github.com/annagirimokshith7/TELUGUVOICE.git
-cd TELUGUVOICE
-pip install -e ".[test]"
-uvicorn backend.main:app --reload
-```
-
-The API is now at http://127.0.0.1:8000 (the same server also serves the
-dashboard at `/`). Try it:
-
-```bash
-# Phoneme analysis (phones are objects: id, type, ms, syllable)
-curl -s -X POST http://127.0.0.1:8000/api/phonemes \
-  -H "Content-Type: application/json" \
-  -d '{"text": "హలో"}'
-# -> {"phones":[{"id":"h",...},{"id":"a",...},{"id":"l",...},{"id":"oo",...}],
-#      "syllables":["ha","loo"],"warnings":[]}
-
-# Synthesize speech to a WAV file (POST)
-curl -s -X POST http://127.0.0.1:8000/api/tts \
-  -H "Content-Type: application/json" \
-  -d '{"text": "నమస్కారం", "rate": 0.8}' \
-  --output namaskaram.wav
-
-# Synthesize speech to a WAV file (GET)
-curl --get --data-urlencode "text=తెలుగు భాష చాలా అందమైనది" \
-  --data-urlencode "rate=0.8" \
-  --output telugu-bhasha.wav \
-  http://127.0.0.1:8000/api/tts
-```
-
-Both `/api/tts` calls return `audio/wav` (16-bit PCM, 22050 Hz, mono). The
-`rate` parameter is optional (default 1.0) and clamped to the 0.5-1.5
-range. Empty or unpronounceable text returns HTTP 400. See
-[docs/API.md](docs/API.md) for the full REST reference.
+Advanced modes (run from a terminal):
+`TeluguVoice-OneClick.bat repair` wipes the Python environment and
+reinstalls everything; `TeluguVoice-OneClick.bat core` skips the large
+AI model extras for a fast minimal start.
 
 ### CLI
 
 ```bash
-python scripts/cli.py "హలో" hello.wav
-python scripts/cli.py "మీరు ఎలా ఉన్నారు?" meeru-elaa-unnaaru.wav
-python scripts/cli.py "ధన్యవాదాలు" dhanyavadalu.wav --rate 0.8
+git clone https://github.com/annagirimokshith7/TELUGUVOICE.git
+cd TELUGUVOICE
+pip install -e ".[neural]"          # keyless cloud voices
+python scripts/cli.py "నమస్కారం" hello.wav                 # auto engine
+python scripts/cli.py --language hi "नमस्ते दोस्तों" hello.wav
+python scripts/cli.py --list-engines                     # voice studio view
+python scripts/cli.py --list-voices te
 ```
 
-The CLI prints the resulting phones, syllables, and audio duration, then
-writes the WAV file. Example output:
+### GPU near-human voices (RTX 4050)
 
-```text
-TELUGUVOICE 1.0.0 — offline Telugu TTS
-Text: హలో
-Phones (4): h a l oo
-Syllables (2): ha loo
-Duration: 570 ms (0.57 s) at rate 1
-WAV: hello.wav (12567 frames, 22050 Hz, mono, 16-bit, 0.570 s)
+```bash
+pip install torch --index-url https://download.pytorch.org/whl/cu128
+pip install -e ".[gpu,mms]"
+python scripts/doctor.py                             # verify CUDA + VRAM
+python scripts/cli.py "తెలుగు భాష చాలా అందమైనది" hello.wav --engine indicf5
+# clone any voice from a 5-10 s clip:
+python scripts/cli.py --engine indicf5 --ref-audio me.wav --ref-text "..." "మీరు ఎలా ఉన్నారు?" me.wav
 ```
 
-## Architecture overview
+Full setup and VRAM budgeting: [docs/GPU.md](docs/GPU.md).
+
+### Video dubbing ("dub, not Dubai")
+
+```bash
+pip install -e ".[gpu,mms,translate,dub]"
+pip install git+https://github.com/AI4Bharat/IndicTransToolkit.git
+python scripts/dub.py input.mp4 --lang te --out dubbed.mp4
+```
+
+Pipeline: ffmpeg extract → faster-whisper ASR → IndicTrans2 translation →
+neural TTS → time-fit → ducked background mix → remux. Fully local.
+
+### Local API
+
+```bash
+uvicorn backend.main:app --reload
+```
+
+```bash
+curl -s http://127.0.0.1:8000/api/languages          # language registry
+curl -s "http://127.0.0.1:8000/api/voices?language=te"
+curl -s -X POST http://127.0.0.1:8000/api/speak \
+  -H "Content-Type: application/json" \
+  -d '{"text": "నమస్కారం", "language": "te", "engine": "auto"}' \
+  --output hello.wav
+curl -s -X POST http://127.0.0.1:8000/api/dub -F video=@clip.mp4 -F target_lang=te
+```
+
+v1 endpoints (`/api/tts`, `/api/phonemes`, `/api/engines`) are unchanged;
+see [docs/API.md](docs/API.md).
+
+### Web dashboard
+
+```bash
+cd frontend && python -m http.server 8000    # http://localhost:8000
+```
+
+Live deployments: <https://teluguvoice-ecxy.zai-ai.site> ·
+<https://annagirimokshith7.github.io/TELUGUVOICE/>
+
+## Architecture
 
 ```text
-+-------------+     +----------------+     +----------------------+     +------------------------------+
-| Telugu text | --> | G2P engine    | --> | formant synthesizer  | --> | WAV audio                     |
-|             |     | (rule-based)  |     | (resonator bank,     |     | (16-bit PCM, 22050 Hz, mono) |
-|             |     |               |     | impulse + noise      |     |                              |
-|             |     |               |     | sources, CV loci)    |     |                              |
-+-------------+     +----------------+     +----------------------+     +------------------------------+
+                      +----------------------------+
+  text + language --> | engine.tts  (auto router)  |
+                      +-------------+--------------+
+              Indic |            | non-Indic
+   +----------------+-----+   +--+--------------+
+   | indicf5 (IndicF5, GPU)|   | omnivoice (GPU)|
+   | omnivoice (GPU)       |   | kokoro (local) |
+   | mms (VITS, local)     |   | edge (cloud)   |
+   | edge (cloud)          |   +----------------+
+   | builtin (formant, te) |
+   +-----------------------+
+        all paths -> 16-bit WAV (or MP3 for edge) -> API/CLI/files
 ```
 
 | Module | Contents |
 | --- | --- |
-| `engine/` | Pure-Python G2P and synthesis core (stdlib-only) |
-| `backend/` | FastAPI application: REST API, also serves the dashboard at `/` |
-| `scripts/cli.py` | Command-line interface |
-| `tests/` | Python test suite (pytest) |
-| `frontend/` | Static dashboard (plain HTML/CSS/JS ES modules) plus `frontend/test/` (node:test) |
-| `docs/` | Architecture, API, and deployment documentation |
-
-Full details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+| `engine/tts.py` | multilingual facade: auto selection, chunking, catalogs |
+| `engine/engines/` | builtin, edge, mms, kokoro, indicf5, omnivoice |
+| `engine/devices.py` | CUDA/MPS/CPU detection, fp16, VRAM reporting |
+| `engine/languages.py` | language registry (23 languages, Flores codes) |
+| `engine/translate.py` | IndicTrans2 wrapper (22 Indic languages) |
+| `engine/asr.py` | faster-whisper transcription |
+| `engine/dub.py` | video dubbing pipeline (ffmpeg-based) |
+| `engine/synth.py` + `engine/telugu.py` | deterministic offline Telugu core |
+| `backend/` | FastAPI: v1 contract + /api/speak, /api/dub, /api/catalog |
+| `scripts/` | cli, dub, doctor, smoke_neural, make_samples |
+| `tests/` | 136 tests incl. a real-ffmpeg dub integration test |
 
 ## Tests
 
-Two suites, both dependency-light:
-
 ```bash
-# Python engine, backend, CLI (requires: pip install -e ".[test]")
-python -m pytest -q
-
-# Frontend JavaScript port (requires Node.js 20+, zero npm dependencies)
-node --test frontend/test/smoke.test.mjs
+python -m pytest -q                      # 136 tests (99 legacy + 37 v3)
+node --test frontend/test/smoke.test.mjs # frontend suite
 ```
 
-Both suites run automatically in CI on every push and pull request, across
-Python 3.10 and 3.12.
+Neural-model tests are dependency-gated; the suite is green with or
+without torch installed.
 
-## Releases
+## License & model licenses
 
-Releases are cut automatically when the `VERSION` file changes on `main`.
-Each release ships:
-
-- **Demo WAV assets** rendered at build time from the exact release
-  commit: `hello.wav`, `namaskaram.wav`, `dhanyavadalu.wav`, and
-  `telugu-bhasha.wav`.
-- **A source archive** of the release commit:
-  `teluguvoice-v{VERSION}-source.zip`.
-
-See https://github.com/annagirimokshith7/TELUGUVOICE/releases.
-
-## Limitations
-
-- **The voice is robotic by design.** TELUGUVOICE uses rule-based formant
-  synthesis, not a neural model. There are no neural models on purpose:
-  the project's constraints are zero-cost, fully offline operation, and no
-  model downloads.
-- **G2P is grapheme-faithful with documented simplifications.** The
-  inherent "a" is always inserted after a bare consonant, even where
-  connected speech would drop it, and anusvara is handled by fixed
-  assimilation rules. These simplifications are documented in
-  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Code: MIT. Model weights keep their own licenses — IndicF5 MIT, Indic
+Parler-TTS Apache-2.0, Kokoro Apache-2.0, MMS CC-BY-NC, OmniVoice code
+Apache-2.0 / weights CC-BY-NC. Personal and research use is clear for
+every bundled engine; check [docs/RESEARCH.md](docs/RESEARCH.md) before
+commercial deployments.
 
 ## Roadmap
 
-- Optional neural vocoder for higher naturalness, kept optional so the
-  zero-cost, offline default stays intact.
-- SSML-ish controls for rate and pitch beyond the current `rate`
-  parameter.
-- More languages sharing the same engine skeleton.
-- PWA offline caching for the dashboard.
-
-## License
-
-MIT - see [LICENSE](LICENSE). Copyright (c) 2026 ANNAGIRI MOKSHITH.
+- Indic Parler-TTS engine (23 languages, expressive control).
+- Sarvam Bulbul cloud engine behind `SARVAM_API_KEY`.
+- OmniVoice voice-design UI + Bhashini service integration.
+- Dashboard v3: language/voice pickers, dubbing job view.

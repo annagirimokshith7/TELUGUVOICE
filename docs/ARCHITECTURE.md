@@ -7,31 +7,53 @@ guarantees that hold the project together.
 
 ## Overview
 
-TELUGUVOICE is an offline-first Telugu text-to-speech system. Text flows
-through a fixed pipeline with no network access at any stage:
+TELUGUVOICE is a neural-first Telugu text-to-speech system with a
+fully-offline fallback. Text flows through one of two engines:
 
 ```text
-+-------------+     +----------------+     +----------------------+     +------------------------------+
-| Telugu text | --> | G2P engine    | --> | formant synthesizer  | --> | WAV audio                     |
-|             |     | (rule-based)  |     | (resonator bank,     |     | (16-bit PCM, 22050 Hz, mono) |
-|             |     |               |     | impulse + noise      |     |                              |
-|             |     |               |     | sources, CV loci)    |     |                              |
-+-------------+     +----------------+     +----------------------+     +------------------------------+
+                        +----------------------+
+   Telugu text -------> | engine choice        |
+                        +----------+-----------+
+              neural (default UI) |             offline (server default)
+                  +-------------------+      +----------------+
+                  | Edge Read-Aloud   |      | G2P engine     |
+                  | te-IN-Shruti /    |      | (rule-based)   |
+                  | te-IN-Mohan       |      +-------+--------+
+                  +---------+---------+              |
+                            |                +-------v--------+
+                    24 kHz MP3               | formant synth  |
+                            |                | (resonator bank|
+                  +---------v---------+      |  + CV loci)    |
+                  | browser chain:    |      +-------+--------+
+                  | speechSynthesis   |
+                  | → translate_tts   |    16-bit PCM WAV
+                  | → offline engine  |    (22050 Hz, mono)
+                  +-------------------+
 ```
 
-The whole pipeline is implemented twice - in Python and in JavaScript -
-and the two implementations must agree (see
-[Cross-language consistency](#cross-language-consistency)).
+- The **neural** layer (`engine/neural.py`, optional
+  `teluguvoice[neural]` extra, and `frontend/js/neural.js` in the
+  browser) reaches Microsoft's keyless Edge Read-Aloud service and
+  produces 24 kHz MP3. Every failure mode raises
+  `NeuralEngineError`, and every caller treats that as a fallback
+  signal, never an error screen: the server falls back to the offline
+  engine (`engine=auto`), and the browser falls back to Web Speech API
+  Telugu voices, then Google Translate TTS, then the offline engine.
+- The **offline** pipeline has no network access at any stage and is
+  implemented twice - in Python and in JavaScript - and the two
+  implementations must agree (see
+  [Cross-language consistency](#cross-language-consistency)).
 
 ## Module map
 
 | Module | Language / tooling | Role |
 | --- | --- | --- |
-| `engine/` | Python (stdlib-only, no third-party imports) | G2P and synthesis core |
-| `backend/` | Python (FastAPI) | REST API; also serves the web dashboard at `/` |
-| `scripts/cli.py` | Python | Command-line interface |
-| `tests/` | Python (pytest) | Engine, backend, and CLI tests |
-| `frontend/` | HTML/CSS/JS (ES modules, no build step) | Static dashboard; contains the JavaScript port of the engine and `frontend/test/` (node:test) |
+| `engine/` | Python (offline core stdlib-only; `neural.py` uses the optional edge-tts extra) | G2P, formant synthesis, neural layer |
+| `backend/` | Python (FastAPI) | REST API (both engines); also serves the web dashboard at `/` |
+| `liveserver/` | Node.js (msedge-tts) | Live deployment server: static dashboard + keyless neural proxy |
+| `scripts/cli.py` | Python | Command-line interface (`--engine`, `--voice`, `--rate`) |
+| `tests/` | Python (pytest) | Engine, backend, and neural-layer tests (99 tests) |
+| `frontend/` | HTML/CSS/JS (ES modules, no build step) | Static dashboard; the JavaScript port of the offline engine, the neural client chain, and `frontend/test/` (node:test, 34 tests) |
 | `docs/` | Markdown | Architecture, API, and deployment documentation |
 
 ## Grapheme-to-phoneme (G2P) engine
@@ -54,7 +76,7 @@ may merge states, but the behavior is equivalent to the table below.
 | Start | Consonant letter (క ... హ) | Hold the consonant, pending its vowel | Consonant-pending |
 | Start | Digit (Telugu ౦-౯ or ASCII 0-9) | Expand to number words and re-scan | Start |
 | Start | Punctuation (।, ॥, `.` `,` `;` `:` `!` `?`) | Emit a pause phone | Start |
-| Consonant-pending | Matra (ా, ి, ీ, ు, ୂ, ୆, େ, ୈ, ୊, ୋ, ୌ, ...) | Emit consonant + the matra's vowel (the matra overrides the inherent "a") | Start |
+| Consonant-pending | Matra (ా, ి, ీ, ు, ూ, ె, ే, ై, ొ, ో, ౌ, ...) | Emit consonant + the matra's vowel (the matra overrides the inherent "a") | Start |
 | Consonant-pending | Virama (్) | Emit the consonant with no vowel | Virama-pending |
 | Consonant-pending | anything else | Emit consonant + inherent "a" | Start |
 | Virama-pending | Consonant letter | Hold the consonant - a conjunct cluster is forming | Consonant-pending |
