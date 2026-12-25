@@ -1,10 +1,14 @@
-"""Neural Telugu TTS via the Microsoft Edge Read-Aloud service.
+"""Neural TTS via the Microsoft Edge Read-Aloud service.
 
 The offline formant engine stays the always-available baseline; this
 module adds human-sounding neural voices on top:
 
 * ``te-IN-ShrutiNeural`` — female, warm narration (short name "shruti")
 * ``te-IN-MohanNeural``  — male, conversational   (short name "mohan")
+
+The Telugu pair is the default, but every curated Edge voice from the
+multilingual engine (``engine/engines/edge.py``) is accepted: both short
+names ("swara") and full catalog ids ("hi-IN-SwaraNeural") resolve.
 
 Synthesis goes through the keyless Edge Read-Aloud endpoint via the
 optional ``edge-tts`` dependency (install extra ``teluguvoice[neural]``)
@@ -17,6 +21,7 @@ the offline engine.
 from __future__ import annotations
 
 import asyncio
+import re
 from dataclasses import dataclass
 
 RATE_MIN = 0.5
@@ -28,6 +33,10 @@ VOICES: dict[str, str] = {
     "mohan": "te-IN-MohanNeural",
 }
 DEFAULT_VOICE = "shruti"
+
+#: Full catalog ids look like ``xx-XX-NameNeural`` (optionally
+#: ``xx-NameNeural`` / ``xx-XX-NameMultilingualNeural``).
+_CATALOG_ID_RE = re.compile(r"^[A-Za-z]{2,3}-[A-Za-z0-9]{2,8}-[A-Za-z0-9]{2,40}Neural$")
 
 
 class NeuralEngineError(RuntimeError):
@@ -49,13 +58,40 @@ def rate_string(rate: float) -> str:
     return f"{round((clamped - 1.0) * 100):+d}%"
 
 
+def _multilingual_catalog() -> dict[str, str]:
+    """Short name -> catalog id for every curated Edge voice.
+
+    Mirrors the multilingual engine's catalog; falls back to the Telugu
+    pair when the engines package cannot be imported (it never pulls in
+    torch, so this only guards against exotic broken installs).
+    """
+    try:
+        from engine.engines.edge import _FALLBACK_VOICES as catalog
+    except Exception:  # pragma: no cover - defensive only
+        return dict(VOICES)
+    known = dict(VOICES)
+    for voice_id in catalog.values():
+        short = voice_id.split("-")[-1].replace("Neural", "").lower()
+        known.setdefault(short, voice_id)
+    return known
+
+
 def resolve_voice(voice: str) -> str:
-    """Return the catalog voice id for a short name; raise on unknown."""
-    key = (voice or "").strip().lower()
-    if key not in VOICES:
-        known = ", ".join(sorted(VOICES))
-        raise NeuralEngineError(f"unknown voice {voice!r} (known: {known})")
-    return VOICES[key]
+    """Return the catalog voice id for a short name or catalog id.
+
+    Accepts the Telugu short names ("shruti"/"mohan"), any curated
+    multilingual short name ("swara", "nanami", ...) and full Edge
+    catalog ids ("hi-IN-SwaraNeural") passed through unchanged.
+    """
+    key = (voice or "").strip()
+    if _CATALOG_ID_RE.match(key):
+        return key
+    known = _multilingual_catalog()
+    resolved = known.get(key.lower())
+    if resolved is None:
+        names = ", ".join(sorted(set(known)))
+        raise NeuralEngineError(f"unknown voice {voice!r} (known: {names})")
+    return resolved
 
 
 def _load_edge_tts():

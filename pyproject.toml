@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "teluguvoice"
-version = "2.0.0"
-description = "Telugu text-to-speech: pure-stdlib offline G2P/formant/WAV engine plus optional Microsoft neural voices (edge-tts)"
+version = "3.1.0"
+description = "Multilingual GPU-accelerated TTS for Telugu + 22 languages: AI4Bharat IndicF5, k2-fsa OmniVoice, Kokoro, Meta MMS, keyless Edge neural voices, offline formant fallback, and a local video dubbing pipeline"
 requires-python = ">=3.10"
 dependencies = [
     "fastapi>=0.115,<1",
@@ -19,6 +19,30 @@ test = [
 ]
 neural = [
     "edge-tts>=7.4,<8",
+]
+gpu = [
+    "torch>=2.2",
+    "transformers>=4.45,<5",
+    "huggingface-hub>=0.25",
+    "numpy>=1.26",
+    "soundfile>=0.12",
+]
+mms = [
+    "teluguvoice[gpu]",
+]
+kokoro = [
+    "kokoro>=0.9.4",
+    "soundfile>=0.12",
+]
+omnivoice = [
+    "omnivoice",
+    "torchaudio",
+]
+translate = [
+    "sentencepiece",
+]
+dub = [
+    "faster-whisper>=1.0",
 ]
 
 [tool.hatch.build.targets.wheel]

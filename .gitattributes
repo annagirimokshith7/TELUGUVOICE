@@ -1,0 +1,4 @@
+# Windows batch launchers must materialize with CRLF line endings on checkout
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.sh text eol=lf

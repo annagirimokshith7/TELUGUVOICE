@@ -1,5 +1,5 @@
 /**
- * TELUGUVOICE — neural Telugu speech with a graceful fallback chain.
+ * TELUGUVOICE — neural speech (21 languages) with a graceful fallback chain.
  *
  * synthesizeNeural(text, opts, deps) resolves to exactly one of
  *   { kind: 'mp3',   blob, engine, voice }   — playable and downloadable
@@ -12,16 +12,77 @@
  * Chain (first success wins):
  *   1. Backend proxy   POST /api/tts engine=neural — active when the
  *      dashboard is served by the FastAPI backend or the Node live server.
- *   2. Browser voices  speechSynthesis te-IN — Edge exposes the Microsoft
- *      "Shruti/Mohan Online (Natural)" neural voices to web pages.
+ *      The voice is always sent as the full catalog id.
+ *   2. Browser voices  speechSynthesis — Edge exposes the Microsoft
+ *      "… Online (Natural)" neural voices to web pages.
  *   3. Google Translate TTS — unofficial, 200-char cap, needs the
  *      <meta name="referrer" content="no-referrer"> tag in index.html.
  */
 
-export const VOICES = [
-  { id: 'shruti', label: 'శ్రుతి Shruti · female', catalog: 'te-IN-ShrutiNeural' },
-  { id: 'mohan', label: 'మోహన్ Mohan · male', catalog: 'te-IN-MohanNeural' },
+export const LANGUAGES = [
+  { id: 'te', label: 'తెలుగు Telugu' },
+  { id: 'hi', label: 'हिन्दी Hindi' },
+  { id: 'en', label: 'English' },
+  { id: 'ta', label: 'தமிழ் Tamil' },
+  { id: 'kn', label: 'ಕನ್ನಡ Kannada' },
+  { id: 'ml', label: 'മലയാളം Malayalam' },
+  { id: 'bn', label: 'বাংলা Bengali' },
+  { id: 'mr', label: 'मराठी Marathi' },
+  { id: 'gu', label: 'ગુજરાતી Gujarati' },
+  { id: 'pa', label: 'ਪੰਜਾਬੀ Punjabi' },
+  { id: 'ur', label: 'اردو Urdu' },
+  { id: 'es', label: 'Español' },
+  { id: 'fr', label: 'Français' },
+  { id: 'de', label: 'Deutsch' },
+  { id: 'it', label: 'Italiano' },
+  { id: 'pt', label: 'Português (BR)' },
+  { id: 'ru', label: 'Русский' },
+  { id: 'ar', label: 'العربية' },
+  { id: 'ja', label: '日本語' },
+  { id: 'ko', label: '한국어' },
+  { id: 'zh', label: '中文' },
 ];
+
+export const VOICES = [
+  { id: 'shruti', lang: 'te', label: 'శ్రుతి Shruti · female', catalog: 'te-IN-ShrutiNeural' },
+  { id: 'mohan', lang: 'te', label: 'మోహన్ Mohan · male', catalog: 'te-IN-MohanNeural' },
+  { id: 'swara', lang: 'hi', label: 'Swara · female', catalog: 'hi-IN-SwaraNeural' },
+  { id: 'pallavi', lang: 'ta', label: 'Pallavi · female', catalog: 'ta-IN-PallaviNeural' },
+  { id: 'sapna', lang: 'kn', label: 'Sapna · female', catalog: 'kn-IN-SapnaNeural' },
+  { id: 'sobhana', lang: 'ml', label: 'Sobhana · female', catalog: 'ml-IN-SobhanaNeural' },
+  { id: 'tanishaa', lang: 'bn', label: 'Tanishaa · female', catalog: 'bn-IN-TanishaaNeural' },
+  { id: 'aarohi', lang: 'mr', label: 'Aarohi · female', catalog: 'mr-IN-AarohiNeural' },
+  { id: 'dhwani', lang: 'gu', label: 'Dhwani · female', catalog: 'gu-IN-DhwaniNeural' },
+  { id: 'neerja', lang: 'pa', label: 'Neerja · female', catalog: 'pa-IN-NeerjaNeural' },
+  { id: 'gul', lang: 'ur', label: 'Gul · female', catalog: 'ur-IN-GulNeural' },
+  { id: 'ava', lang: 'en', label: 'Ava · multilingual', catalog: 'en-US-AvaMultilingualNeural' },
+  { id: 'elvira', lang: 'es', label: 'Elvira · female', catalog: 'es-ES-ElviraNeural' },
+  { id: 'denise', lang: 'fr', label: 'Denise · female', catalog: 'fr-FR-DeniseNeural' },
+  { id: 'katja', lang: 'de', label: 'Katja · female', catalog: 'de-DE-KatjaNeural' },
+  { id: 'giuseppe', lang: 'it', label: 'Giuseppe · male', catalog: 'it-IT-GiuseppeNeural' },
+  { id: 'francisca', lang: 'pt', label: 'Francisca · female', catalog: 'pt-BR-FranciscaNeural' },
+  { id: 'svetlana', lang: 'ru', label: 'Svetlana · female', catalog: 'ru-RU-SvetlanaNeural' },
+  { id: 'zariyah', lang: 'ar', label: 'Zariyah · female', catalog: 'ar-SA-ZariyahNeural' },
+  { id: 'nanami', lang: 'ja', label: 'Nanami · female', catalog: 'ja-JP-NanamiNeural' },
+  { id: 'sunhi', lang: 'ko', label: 'Sun-Hi · female', catalog: 'ko-KR-SunHiNeural' },
+  { id: 'xiaoxiao', lang: 'zh', label: 'Xiaoxiao · female', catalog: 'zh-CN-XiaoxiaoNeural' },
+];
+
+/** Voices available for one language id ('te', 'hi', …). */
+export function voicesFor(lang) {
+  const code = String(lang || 'te');
+  const found = VOICES.filter((v) => v.lang === code);
+  return found.length ? found : voicesFor('te');
+}
+
+/**
+ * Resolve a voice selector (short id, catalog id, or anything unknown)
+ * to a catalog entry; unknown values fall back to the Telugu default.
+ */
+export function resolveVoice(value) {
+  const key = value ? String(value) : '';
+  return VOICES.find((v) => v.id === key || v.catalog === key) || VOICES[0];
+}
 
 export const RATE_MIN = 0.5;
 export const RATE_MAX = 1.5;
@@ -39,45 +100,57 @@ export function ratePercent(rate) {
 }
 
 /**
- * Pick the best Telugu voice from a speechSynthesis voice list:
- * Edge neural first ("Microsoft … Online (Natural)"), then any te-IN,
- * then any te-* voice; null when the browser has none.
+ * Pick the best browser voice for a language code ('te', 'hi', …):
+ * Edge neural first ("Microsoft … Online (Natural)"), then any exact
+ * locale match, then any locale with the language prefix; null when the
+ * browser has none.
  */
-export function pickTeluguVoice(voices) {
+export function pickBrowserVoice(voices, lang = 'te') {
   const list = Array.isArray(voices) ? voices : [];
+  const code = String(lang || 'te').toLowerCase();
+  const isMatch = (v) => (v.lang || '').toLowerCase().startsWith(code);
   const neuralVoice = list.find(
-    (v) => v.lang === 'te-IN' && /online \(natural\)/i.test(v.name)
+    (v) => isMatch(v) && /online \(natural\)/i.test(v.name)
   );
   if (neuralVoice) return neuralVoice;
-  return (
-    list.find((v) => v.lang === 'te-IN') ||
-    list.find((v) => (v.lang || '').toLowerCase().startsWith('te')) ||
-    null
-  );
+  return list.find(isMatch) || null;
 }
 
-/** Google Translate TTS playback URL (200-char hard cap, te locale). */
-export function translateTtsUrl(text) {
+/** Back-compat alias: best Telugu browser voice or null. */
+export function pickTeluguVoice(voices) {
+  return pickBrowserVoice(voices, 'te');
+}
+
+/** Google Translate TTS playback URL (200-char hard cap, `lang` locale). */
+export function translateTtsUrl(text, lang = 'te') {
   const clipped = String(text).slice(0, 200);
+  const locale = String(lang || 'te');
   return (
-    'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=te&q=' +
+    'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=' +
+    encodeURIComponent(locale) +
+    '&q=' +
     encodeURIComponent(clipped)
   );
 }
 
-async function viaBackend(text, voice, rate, fetchImpl) {
+async function viaBackend(text, catalogVoice, rate, fetchImpl) {
   const response = await fetchImpl('/api/tts', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, rate, engine: 'neural', voice }),
+    body: JSON.stringify({ text, rate, engine: 'neural', voice: catalogVoice }),
   });
   if (!response.ok) throw new Error('backend said ' + response.status);
   const blob = await response.blob();
   if (!blob.size) throw new Error('backend returned empty audio');
-  return { kind: 'mp3', blob, engine: 'neural · ' + voice + ' (server)', voice };
+  return {
+    kind: 'mp3',
+    blob,
+    engine: 'neural · ' + catalogVoice + ' (server)',
+    voice: catalogVoice,
+  };
 }
 
-function viaBrowserSpeech(text, rate, windowObj) {
+function viaBrowserSpeech(text, lang, rate, windowObj) {
   return new Promise((resolve, reject) => {
     const synth = windowObj.speechSynthesis;
     const Utterance = windowObj.SpeechSynthesisUtterance;
@@ -85,9 +158,9 @@ function viaBrowserSpeech(text, rate, windowObj) {
       reject(new Error('speechSynthesis unavailable'));
       return;
     }
-    const voice = pickTeluguVoice(synth.getVoices());
+    const voice = pickBrowserVoice(synth.getVoices(), lang);
     if (!voice) {
-      reject(new Error('no Telugu browser voice'));
+      reject(new Error('no browser voice for ' + lang));
       return;
     }
     const utterance = new Utterance(text);
@@ -117,7 +190,7 @@ function viaBrowserSpeech(text, rate, windowObj) {
  * test suite ({ fetch, speech }); in the browser the globals are used.
  */
 export async function synthesizeNeural(text, opts = {}, deps = {}) {
-  const voice = opts.voice || 'shruti';
+  const entry = resolveVoice(opts.voice);
   const rate = opts.rate || 1.0;
   const fetchImpl =
     deps.fetch || ((...args) => fetch(...args));
@@ -125,14 +198,14 @@ export async function synthesizeNeural(text, opts = {}, deps = {}) {
     deps.speech || (typeof window !== 'undefined' ? window : null);
 
   try {
-    return await viaBackend(text, voice, rate, fetchImpl);
+    return await viaBackend(text, entry.catalog, rate, fetchImpl);
   } catch {
     /* next stage */
   }
 
   if (speech) {
     try {
-      return await viaBrowserSpeech(text, rate, speech);
+      return await viaBrowserSpeech(text, entry.lang, rate, speech);
     } catch {
       /* next stage */
     }
@@ -140,8 +213,8 @@ export async function synthesizeNeural(text, opts = {}, deps = {}) {
 
   return {
     kind: 'url',
-    url: translateTtsUrl(text),
-    engine: 'Google Translate TTS (te)',
-    voice: 'te',
+    url: translateTtsUrl(text, entry.lang),
+    engine: 'Google Translate TTS (' + entry.lang + ')',
+    voice: entry.lang,
   };
 }

@@ -26,7 +26,7 @@ from engine.tts import (
     speak_to_file,
 )
 
-VERSION = "3.0.0"
+VERSION = "3.1.0"
 
 __all__ = [
     "SAMPLE_RATE",

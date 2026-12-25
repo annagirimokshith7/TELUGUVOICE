@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="TELUGUVOICE — Telugu text-to-speech with human-sounding neural voices (శ్రుతి/మోహన్) and a 100%-offline formant fallback. No API keys.">
-  <title>తెలుగువాయిస్ TELUGUVOICE — Neural Telugu Text-to-Speech</title>
+  <meta name="description" content="TELUGUVOICE — neural text-to-speech in 21 languages (Telugu-first) with human-sounding Microsoft voices and a 100%-offline Telugu formant fallback. No API keys.">
+  <title>తెలుగువాయిస్ TELUGUVOICE — Neural Multilingual Text-to-Speech</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -29,7 +29,7 @@
         </svg>
         <div class="brand-text">
           <h1 class="wordmark">తెలుగువాయిస్ <span class="wordmark-latin">TELUGUVOICE</span></h1>
-          <p class="tagline">Neural Telugu Text-to-Speech · శ్రుతి &amp; మోహన్ voices · Offline fallback</p>
+          <p class="tagline">Neural TTS · 21 languages · Telugu-first · Offline fallback</p>
         </div>
       </div>
     </header>
@@ -37,20 +37,22 @@
     <main class="card">
       <section class="editor" aria-label="Text input">
         <div class="editor-top">
-          <label class="field-label" for="text">Telugu text</label>
+          <label class="field-label" for="text">Text · వచనం</label>
           <span id="charCount" class="char-count">0 / 2000</span>
         </div>
         <textarea id="text" rows="4" dir="auto" maxlength="2000" spellcheck="false"
-          placeholder="మీ తెలుగు వచనాన్ని ఇక్కడ టైప్ చేయండి…"
-          aria-label="Telugu text to synthesize"></textarea>
+          placeholder="మీ వచనాన్ని ఇక్కడ టైప్ చేయండి… (neural: any language · offline: Telugu)"
+          aria-label="Text to synthesize"></textarea>
 
         <div class="samples" role="group" aria-label="Sample phrases">
           <span class="samples-label" aria-hidden="true">Try:</span>
-          <button type="button" class="chip" data-phrase="హలో">హలో</button>
-          <button type="button" class="chip" data-phrase="నమస్కారం">నమస్కారం</button>
-          <button type="button" class="chip" data-phrase="ధన్యవాదాలు">ధన్యవాదాలు</button>
-          <button type="button" class="chip" data-phrase="మీరు ఎలా ఉన్నారు?">మీరు ఎలా ఉన్నారు?</button>
-          <button type="button" class="chip" data-phrase="తెలుగు భాష చాలా అందమైనది">తెలుగు భాష చాలా అందమైనది</button>
+          <button type="button" class="chip" data-lang="te" data-phrase="హలో">హలో</button>
+          <button type="button" class="chip" data-lang="te" data-phrase="నమస్కారం">నమస్కారం</button>
+          <button type="button" class="chip" data-lang="te" data-phrase="ధన్యవాదాలు">ధన్యవాదాలు</button>
+          <button type="button" class="chip" data-lang="te" data-phrase="మీరు ఎలా ఉన్నారు?">మీరు ఎలా ఉన్నారు?</button>
+          <button type="button" class="chip" data-lang="te" data-phrase="తెలుగు భాష చాలా అందమైనది">తెలుగు భాష చాలా అందమైనది</button>
+          <button type="button" class="chip" data-lang="hi" data-phrase="नमस्ते, आप कैसे हैं?">नमस्ते (hi)</button>
+          <button type="button" class="chip" data-lang="en" data-phrase="Hello! Welcome to TeluguVoice.">Hello (en)</button>
         </div>
       </section>
 
@@ -63,11 +65,37 @@
               <option value="offline">⚙️ Offline — instant, robotic</option>
             </select>
           </div>
+          <span id="langWrap" class="engine-field">
+            <label class="field-label" for="lang">Language</label>
+            <select id="lang" aria-label="Neural voice language">
+              <option value="te" selected>తెలుగు Telugu</option>
+              <option value="hi">हिन्दी Hindi</option>
+              <option value="en">English</option>
+              <option value="ta">தமிழ் Tamil</option>
+              <option value="kn">ಕನ್ನಡ Kannada</option>
+              <option value="ml">മലയാളം Malayalam</option>
+              <option value="bn">বাংলা Bengali</option>
+              <option value="mr">मराठी Marathi</option>
+              <option value="gu">ગુજરાતી Gujarati</option>
+              <option value="pa">ਪੰਜਾਬੀ Punjabi</option>
+              <option value="ur">اردو Urdu</option>
+              <option value="es">Español</option>
+              <option value="fr">Français</option>
+              <option value="de">Deutsch</option>
+              <option value="it">Italiano</option>
+              <option value="pt">Português (BR)</option>
+              <option value="ru">Русский</option>
+              <option value="ar">العربية</option>
+              <option value="ja">日本語</option>
+              <option value="ko">한국어</option>
+              <option value="zh">中文</option>
+            </select>
+          </span>
           <span id="voiceWrap" class="engine-field">
             <label class="field-label" for="voice">Voice</label>
             <select id="voice" aria-label="Neural voice">
-              <option value="shruti" selected>శ్రుతి Shruti · female</option>
-              <option value="mohan">మోహన్ Mohan · male</option>
+              <option value="te-IN-ShrutiNeural" selected>శ్రుతి Shruti · female</option>
+              <option value="te-IN-MohanNeural">మోహన్ Mohan · male</option>
             </select>
           </span>
         </div>
@@ -84,7 +112,7 @@
       </section>
 
       <p id="status" class="status idle" role="status" aria-live="polite">
-        Idle — enter Telugu text, choose an engine, then press Synthesize (Ctrl+Enter).
+        Idle — enter text, pick a language + voice, then press Synthesize (Ctrl+Enter).
       </p>
 
       <section class="panel" aria-label="Phoneme sequence">
@@ -111,7 +139,7 @@
     </main>
 
     <footer class="site-footer">
-      <p>TELUGUVOICE v2.0.0 · Neural + offline engines · MIT License</p>
+      <p>TELUGUVOICE v3.1.0 · Neural voices in 21 languages + offline Telugu engine · MIT License</p>
     </footer>
   </div>
 

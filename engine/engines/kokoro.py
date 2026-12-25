@@ -62,17 +62,20 @@ class KokoroEngine(TTSEngine):
                 name=voice_id,
                 language=code,
                 description=f"Kokoro lang_code '{letter}' default voice",
-            )
-        ]
+            ),
+            VoiceInfo(
+                id=f"{letter}f_{voice_id[3:]}" if voice_id[1] == "f" else voice_id,
+                name=f"{voice_id} (alt registry)",
+                language=code,
+                description="second catalog entry",
+            ),
+        ][:1]
 
     def _pipeline(self, letter: str):
         if letter in _PIPELINE_CACHE:
             return _PIPELINE_CACHE[letter]
         from kokoro import KPipeline
 
-        from engine import devices
-
-        devices.prepare_torch()
         pipeline = KPipeline(lang_code=letter, repo_id="hexgrad/Kokoro-82M")
         _PIPELINE_CACHE[letter] = pipeline
         return pipeline

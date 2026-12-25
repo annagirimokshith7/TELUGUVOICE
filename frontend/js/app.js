@@ -16,7 +16,7 @@
 
 import { toPhones, romanSyllables } from './g2p.js';
 import { synthesize, encodeWav, SAMPLE_RATE } from './synth.js';
-import { synthesizeNeural } from './neural.js';
+import { synthesizeNeural, voicesFor } from './neural.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -24,6 +24,8 @@ const els = {
   text: $('text'),
   charCount: $('charCount'),
   engine: $('engine'),
+  lang: $('lang'),
+  langWrap: $('langWrap'),
   voice: $('voice'),
   voiceWrap: $('voiceWrap'),
   rate: $('rate'),
@@ -69,6 +71,10 @@ els.text.addEventListener('input', () => {
 for (const chip of document.querySelectorAll('.chip[data-phrase]')) {
   chip.addEventListener('click', () => {
     els.text.value = chip.dataset.phrase;
+    if (chip.dataset.lang && els.lang) {
+      els.lang.value = chip.dataset.lang;
+      populateVoices();
+    }
     updateCharCount();
     els.text.focus();
   });
@@ -83,15 +89,29 @@ function updateRateLabel() {
 
 els.rate.addEventListener('input', updateRateLabel);
 
-/* ---------------- engine + voice pickers ---------------- */
+/* ---------------- engine, language + voice pickers ---------------- */
 
-function updateVoiceVisibility() {
-  if (els.voiceWrap) {
-    els.voiceWrap.hidden = els.engine.value !== 'neural';
+/** Fill the voice select with the neural voices of the chosen language. */
+function populateVoices() {
+  if (!els.voice || !els.lang) return;
+  const selected = els.lang.value || 'te';
+  els.voice.innerHTML = '';
+  for (const v of voicesFor(selected)) {
+    const option = document.createElement('option');
+    option.value = v.catalog;
+    option.textContent = v.label;
+    els.voice.appendChild(option);
   }
 }
 
+function updateVoiceVisibility() {
+  const neural = els.engine.value === 'neural';
+  if (els.voiceWrap) els.voiceWrap.hidden = !neural;
+  if (els.langWrap) els.langWrap.hidden = !neural;
+}
+
 els.engine.addEventListener('change', updateVoiceVisibility);
+if (els.lang) els.lang.addEventListener('change', populateVoices);
 
 /* ---------------- keyboard: Ctrl/Cmd + Enter ---------------- */
 
@@ -141,7 +161,7 @@ function disableDownload() {
 function renderAnalysis(text) {
   const { phones, warnings } = toPhones(text);
   if (phones.length === 0) {
-    setStatus('warn', 'No phonemes found — check that the text contains Telugu characters.');
+    setStatus('warn', 'Phoneme panel: the G2P analyzer is Telugu-only — non-Telugu text has no phoneme chips.');
     return null;
   }
   renderPhones(phones, text);
@@ -242,7 +262,7 @@ async function runSynthesis() {
     updateCharCount();
   }
   if (!text.trim()) {
-    setStatus('warn', 'Please enter some Telugu text first.');
+    setStatus('warn', 'Please enter some text first.');
     return;
   }
 
@@ -253,9 +273,16 @@ async function runSynthesis() {
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error(err);
+      if (els.lang && els.lang.value !== 'te') {
+        setStatus('error', `Neural unavailable (${err.message}) — the offline engine is Telugu-only.`);
+        return;
+      }
       runOffline(text, `Neural unavailable (${err.message}) — offline engine:`);
     }
     return;
+  }
+  if (els.lang && els.lang.value !== 'te') {
+    setStatus('warn', 'The offline engine is Telugu-only — switch to the Neural engine for other languages.');
   }
   setStatus('busy', 'Synthesizing…');
   runOffline(text, null);
@@ -381,5 +408,6 @@ function drawWaveform(samples) {
 
 updateCharCount();
 updateRateLabel();
+populateVoices();
 updateVoiceVisibility();
 drawWaveform(null);
