@@ -1,0 +1,10 @@
+{
+  "name": "teluguvoice-liveserver",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Live server for the TELUGUVOICE dashboard: static files + keyless neural TTS proxy (Microsoft Edge Read-Aloud voices).",
+  "dependencies": {
+    "msedge-tts": "^2.1.1"
+  }
+}
