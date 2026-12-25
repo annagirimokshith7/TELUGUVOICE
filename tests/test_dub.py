@@ -5,6 +5,8 @@ from __future__ import annotations
 import math
 import shutil
 import subprocess
+import tempfile
+from pathlib import Path
 
 import pytest
 
@@ -57,7 +59,7 @@ def _ffmpeg_available() -> bool:
     return shutil.which("ffmpeg") is not None and shutil.which("ffprobe") is not None
 
 
-def _make_test_video(path, seconds: float = 2.0) -> None:
+def _make_test_video(path: Path, seconds: float = 2.0) -> None:
     subprocess.run(
         [
             "ffmpeg", "-y",
@@ -70,7 +72,7 @@ def _make_test_video(path, seconds: float = 2.0) -> None:
     )
 
 
-def _fake_tts(text: str, options, out_path) :
+def _fake_tts(text: str, options, out_path: Path) -> Path:
     sr = 16000
     samples = [0.2 * math.sin(i / 12.0) for i in range(sr)]  # 1 s tone
     wav = write_wav(samples, sample_rate=sr)
