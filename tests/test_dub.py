@@ -70,7 +70,7 @@ def _make_test_video(path, seconds: float = 2.0) -> None:
     )
 
 
-def _fake_tts(text: str, options, out_path) -> object:
+def _fake_tts(text: str, options, out_path) :
     sr = 16000
     samples = [0.2 * math.sin(i / 12.0) for i in range(sr)]  # 1 s tone
     wav = write_wav(samples, sample_rate=sr)

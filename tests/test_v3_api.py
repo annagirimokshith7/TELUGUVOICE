@@ -13,7 +13,7 @@ client = TestClient(app)
 def test_health_is_v3() -> None:
     response = client.get("/api/health")
     assert response.status_code == 200
-    assert response.json()["version"] == "3.0.0"
+    assert response.json()["version"] == "3.1.0"
 
 
 def test_languages_endpoint() -> None:

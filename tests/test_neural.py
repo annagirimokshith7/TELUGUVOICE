@@ -115,6 +115,36 @@ def test_synthesize_mp3_unknown_voice_is_rejected(monkeypatch) -> None:
         neural.synthesize_neural("హలో", voice="nope")
 
 
+def test_resolve_voice_catalog_id_passthrough() -> None:
+    assert neural.resolve_voice("hi-IN-SwaraNeural") == "hi-IN-SwaraNeural"
+    assert (
+        neural.resolve_voice("en-US-AvaMultilingualNeural")
+        == "en-US-AvaMultilingualNeural"
+    )
+    assert neural.resolve_voice("ja-JP-NanamiNeural") == "ja-JP-NanamiNeural"
+
+
+def test_resolve_voice_multilingual_short_names() -> None:
+    assert neural.resolve_voice("swara") == "hi-IN-SwaraNeural"
+    assert neural.resolve_voice("nanami") == "ja-JP-NanamiNeural"
+    assert neural.resolve_voice("shruti") == "te-IN-ShrutiNeural"
+    assert neural.resolve_voice("MOHAN") == "te-IN-MohanNeural"
+
+
+def test_resolve_voice_rejects_malformed_ids() -> None:
+    with pytest.raises(neural.NeuralEngineError, match="unknown voice"):
+        neural.resolve_voice("not-a-voice")
+    with pytest.raises(neural.NeuralEngineError, match="unknown voice"):
+        neural.resolve_voice("te-IN-EvilNeural$inject")
+
+
+def test_synthesize_mp3_catalog_voice_reaches_service(monkeypatch) -> None:
+    _install_fake(monkeypatch, _FakeCommunicate)
+    _FakeCommunicate.calls.clear()
+    neural.synthesize_neural("नमस्ते", voice="hi-IN-SwaraNeural")
+    assert _FakeCommunicate.calls[0]["voice"] == "hi-IN-SwaraNeural"
+
+
 def test_synthesize_mp3_stream_error_wrapped(monkeypatch) -> None:
     _install_fake(monkeypatch, _FailingCommunicate)
     with pytest.raises(neural.NeuralEngineError, match="neural synthesis failed"):
