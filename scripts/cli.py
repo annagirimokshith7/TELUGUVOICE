@@ -4,10 +4,11 @@
 Usage::
 
     python scripts/cli.py "హలో" hello.wav [--rate 1.0]
+    python scripts/cli.py --engine neural --voice mohan "హలో" hello.mp3
 
-Prints the phone sequence, syllable breakdown and total duration, and
-(when an output path is given) writes a 16-bit PCM WAV file.  Depends
-only on the pure-stdlib engine — no FastAPI required.  Exit codes:
+The offline engine is pure-stdlib (WAV output); ``--engine neural``
+requires the optional ``teluguvoice[neural]`` extra and produces MP3.
+Exit codes:
 0 on success, 1 on error (e.g. text without pronounceable content).
 """
 
@@ -24,6 +25,11 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from engine import VERSION, roman_syllables, synthesize, to_phones, write_wav  # noqa: E402
+from engine.neural import (  # noqa: E402
+    VOICES as NEURAL_VOICES,
+    NeuralEngineError,
+    synthesize_neural,
+)
 from engine.phones import RATE_MAX, RATE_MIN  # noqa: E402
 from engine.synth import total_duration_ms  # noqa: E402
 from engine.wav import validate_wav  # noqa: E402
@@ -46,6 +52,19 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         type=float,
         default=1.0,
         help="duration multiplier, clamped to [0.5, 1.5] (default: 1.0)",
+    )
+    parser.add_argument(
+        "--engine",
+        choices=("auto", "neural", "offline"),
+        default="offline",
+        help="synthesis engine: neural (Microsoft edge-tts MP3), offline "
+        "(formant WAV), auto (neural with offline fallback) — default: offline",
+    )
+    parser.add_argument(
+        "--voice",
+        choices=("shruti", "mohan"),
+        default="shruti",
+        help="neural voice: shruti (female) or mohan (male) — default: shruti",
     )
     return parser.parse_args(argv)
 
@@ -75,6 +94,31 @@ def main(argv: list[str] | None = None) -> int:
 
     for warning in warnings:
         print(f"warning: {warning}", file=sys.stderr)
+
+    use_neural = args.engine in ("neural", "auto")
+    if use_neural:
+        try:
+            result = synthesize_neural(args.text, voice=args.voice, rate=rate)
+        except NeuralEngineError as error:
+            if args.engine == "neural":
+                print(f"error: neural engine: {error}", file=sys.stderr)
+                return 1
+            print(
+                f"note: neural engine unavailable ({error}) — using offline engine",
+                file=sys.stderr,
+            )
+            use_neural = False
+
+    if use_neural:
+        print(f"Engine: neural · {NEURAL_VOICES[args.voice]} · rate {rate:g}")
+        if args.output is not None:
+            Path(args.output).write_bytes(result.mp3)
+            print(
+                "MP3: {} ({} bytes, 24 kHz, mono, 48 kbps)".format(
+                    args.output, len(result.mp3)
+                )
+            )
+        return 0
 
     if args.output is not None:
         samples = synthesize(phones, rate=rate)

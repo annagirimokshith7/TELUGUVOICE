@@ -13,7 +13,7 @@ client = TestClient(app)
 def test_health() -> None:
     response = client.get("/api/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "service": "teluguvoice", "version": "1.0.0"}
+    assert response.json() == {"status": "ok", "service": "teluguvoice", "version": "2.0.0"}
 
 
 def test_phonemes() -> None:
@@ -93,3 +93,93 @@ def test_samples_catalogue() -> None:
     assert data[0]["text"] == "హలో"
     assert data[0]["meaning_en"] == "Hello"
     assert data[3]["text"] == "మీరు ఎలా ఉన్నారు?"
+
+
+# ---------------------------------------------------------------- neural engine
+
+
+class _FakeCommunicate:
+    calls: list[dict[str, object]] = []
+
+    def __init__(self, text: str, voice: str, rate: str | None = None) -> None:
+        _FakeCommunicate.calls.append({"text": text, "voice": voice, "rate": rate})
+
+    async def stream(self):
+        yield {"type": "audio", "data": b"ID3-header"}
+        yield {"type": "audio", "data": b"frame-data"}
+
+
+def _install_fake_neural(monkeypatch) -> None:
+    from engine import neural
+
+    class _Module:
+        Communicate = _FakeCommunicate
+
+    monkeypatch.setattr(neural, "_load_edge_tts", lambda: _Module)
+
+
+def test_engines_catalogue() -> None:
+    response = client.get("/api/engines")
+    assert response.status_code == 200
+    body = response.json()
+    assert [engine["id"] for engine in body["engines"]] == ["neural", "offline"]
+    assert body["engines"][1]["available"] is True
+    voices = {v["id"]: v["catalog"] for v in body["voices"]}
+    assert voices == {"shruti": "te-IN-ShrutiNeural", "mohan": "te-IN-MohanNeural"}
+
+
+def test_tts_neural_engine_returns_mp3(monkeypatch) -> None:
+    _install_fake_neural(monkeypatch)
+    _FakeCommunicate.calls.clear()
+    response = client.post(
+        "/api/tts", json={"text": "హలో", "engine": "neural", "voice": "mohan"}
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("audio/mpeg")
+    assert (
+        response.headers["content-disposition"]
+        == 'attachment; filename="teluguvoice.mp3"'
+    )
+    assert response.content == b"ID3-headerframe-data"
+    assert _FakeCommunicate.calls[-1]["voice"] == "te-IN-MohanNeural"
+
+
+def test_tts_neural_get(monkeypatch) -> None:
+    _install_fake_neural(monkeypatch)
+    response = client.get(
+        "/api/tts", params={"text": "హలో", "engine": "neural"}
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("audio/mpeg")
+    assert response.content == b"ID3-headerframe-data"
+
+
+def test_tts_auto_falls_back_to_offline_wav(monkeypatch) -> None:
+    from engine import neural
+
+    def _raise():
+        raise neural.NeuralEngineError("edge-tts is not installed")
+
+    monkeypatch.setattr(neural, "_load_edge_tts", _raise)
+    response = client.post("/api/tts", json={"text": "హలో", "engine": "auto"})
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("audio/wav")
+    assert validate_wav(response.content)["frames"] > 0
+
+
+def test_tts_neural_down_is_503(monkeypatch) -> None:
+    from engine import neural
+
+    def _raise():
+        raise neural.NeuralEngineError("service down")
+
+    monkeypatch.setattr(neural, "_load_edge_tts", _raise)
+    response = client.post("/api/tts", json={"text": "హలో", "engine": "neural"})
+    assert response.status_code == 503
+    assert "service down" in response.json()["detail"]
+
+
+def test_tts_unknown_engine_is_400() -> None:
+    response = client.post("/api/tts", json={"text": "హలో", "engine": "quantum"})
+    assert response.status_code == 400
+    assert response.json()["detail"] == "engine must be one of: auto, neural, offline"
